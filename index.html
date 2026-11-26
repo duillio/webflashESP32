@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LILYGO T-Embed · Atualizador de Firmware USB</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="6" width="18" height="12" rx="6"></rect>
+            <rect x="6" y="9" width="7" height="6" rx="1"></rect>
+            <circle cx="16.5" cy="12" r="2.2"></circle>
+          </svg>
+        </div>
+        <div>
+          <h1>LILYGO T-Embed <span class="badge-chip">ESP32-S3</span></h1>
+          <p class="subtitle">Atualizador de Firmware via USB (Web Serial)</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="usbStatusPill" class="status-pill status-disconnected">
+          <span class="status-dot"></span>
+          <span id="usbStatusText">Aguardando USB</span>
+        </div>
+        <button id="btnBootGuide" class="btn btn-ghost btn-sm" type="button">
+          Modo Bootloader
+        </button>
+      </div>
+    </header>
+
+    <!-- Browser Compatibility Banner -->
+    <div id="browserWarning" class="alert alert-danger hidden" role="alert">
+      <strong>Navegador não compatível com Web Serial API.</strong>
+      <span>
+        Abra esta página no <strong>Google Chrome</strong>, <strong>Microsoft Edge</strong> ou <strong>Opera</strong> em desktop (via <code>http://localhost</code> ou HTTPS) para detectar e gravar o ESP32-S3 por USB.
+      </span>
+    </div>
+
+    <!-- Main Grid -->
+    <main class="main-grid">
+      <!-- Left Column: Device Visual + USB Connection + Hardware Specs -->
+      <section class="panel device-panel">
+        <div class="panel-header">
+          <h2>Dispositivo USB</h2>
+          <span id="usbDeviceTag" class="mono-tag">Nenhum selecionado</span>
+        </div>
+
+        <!-- Interactive SVG Representation of LILYGO T-Embed -->
+        <div class="board-stage" data-state="idle" id="boardStage">
+          <svg class="board-svg" viewBox="0 0 420 170" role="img" aria-label="Ilustração do LILYGO T-Embed ESP32-S3">
+            <defs>
+              <linearGradient id="shellGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#2a3447" stop-opacity="0.9" />
+                <stop offset="50%" stop-color="#141a26" stop-opacity="0.95" />
+                <stop offset="100%" stop-color="#0d111a" stop-opacity="0.98" />
+              </linearGradient>
+              <linearGradient id="screenGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#0b1320" />
+                <stop offset="100%" stop-color="#06090f" />
+              </linearGradient>
+              <filter id="ledGlow" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="4" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+              <clipPath id="screenClip">
+                <rect x="76" y="40" width="174" height="90" rx="3" />
+              </clipPath>
+            </defs>
+
+            <!-- USB-C Port Stub -->
+            <rect x="6" y="70" width="14" height="30" rx="3" fill="#475569" stroke="#94a3b8" stroke-width="1" />
+
+            <!-- Pill Translucent Outer Shell -->
+            <rect x="16" y="14" width="388" height="142" rx="71" fill="url(#shellGrad)" stroke="rgba(255,255,255,0.18)" stroke-width="2" />
+            <!-- Inner PCB outline -->
+            <rect x="28" y="24" width="364" height="122" rx="60" fill="#090d14" stroke="rgba(255,255,255,0.07)" stroke-width="1.5" />
+
+            <!-- LILYGO silkscreen -->
+            <text x="53" y="88" fill="#64748b" font-family="monospace" font-size="11" font-weight="700" letter-spacing="2" transform="rotate(-90 53 88)" text-anchor="middle">LILYGO</text>
+
+            <!-- 1.9" IPS Display Bezel -->
+            <rect x="70" y="34" width="186" height="102" rx="6" fill="#020408" stroke="#334155" stroke-width="1.5" />
+            <rect x="76" y="40" width="174" height="90" rx="3" fill="url(#screenGrad)" />
+
+            <!-- Live Screen Telemetry -->
+            <g clip-path="url(#screenClip)">
+              <text x="86" y="60" fill="#38bdf8" font-family="monospace" font-size="10" font-weight="700">T-EMBED · ESP32-S3</text>
+              <text id="svgScreenLine1" x="86" y="82" fill="#e2e8f0" font-family="monospace" font-size="12" font-weight="600">DESCONECTADO</text>
+              <text id="svgScreenLine2" x="86" y="100" fill="#94a3b8" font-family="monospace" font-size="10">Conecte via USB-C</text>
+
+              <!-- Mini Progress Bar on Display -->
+              <rect x="86" y="112" width="154" height="7" rx="3.5" fill="#1e293b" />
+              <rect id="svgProgressFill" x="86" y="112" width="0" height="7" rx="3.5" fill="#22d3ee" />
+            </g>
+
+            <!-- Rotary Encoder Ring + 7 APA102 LEDs -->
+            <g class="encoder-group" transform="translate(328, 85)">
+              <circle r="50" fill="#111827" stroke="rgba(255,255,255,0.14)" stroke-width="2" />
+              <circle class="encoder-ring-glow" r="42" fill="none" stroke="var(--ring-color, #334155)" stroke-width="3.5" stroke-dasharray="14 23.7" filter="url(#ledGlow)" />
+              <!-- Wheel spokes -->
+              <circle r="34" fill="#182132" stroke="#334155" stroke-width="1.5" />
+              <line x1="-32" y1="0" x2="32" y2="0" stroke="rgba(255,255,255,0.08)" stroke-width="3" />
+              <line x1="0" y1="-32" x2="0" y2="32" stroke="rgba(255,255,255,0.08)" stroke-width="3" />
+              <line x1="-22" y1="-22" x2="22" y2="22" stroke="rgba(255,255,255,0.08)" stroke-width="3" />
+              <line x1="-22" y1="22" x2="22" y2="-22" stroke="rgba(255,255,255,0.08)" stroke-width="3" />
+              <!-- Center push button -->
+              <circle r="14" fill="#0f172a" stroke="#475569" stroke-width="1.5" />
+              <circle r="6" fill="#1e293b" />
+            </g>
+          </svg>
+        </div>
+
+        <!-- USB Connection Controls -->
+        <div class="connect-controls">
+          <div class="control-row">
+            <button id="btnConnect" class="btn btn-primary btn-lg flex-1" type="button">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2v13"></path>
+                <path d="m8 6 4-4 4 4"></path>
+                <circle cx="12" cy="19" r="3"></circle>
+                <path d="M6 12v2a6 6 0 0 0 6 6"></path>
+                <path d="M18 10v4a6 6 0 0 1-6 6"></path>
+              </svg>
+              <span id="btnConnectLabel">Detectar e Conectar USB</span>
+            </button>
+            <button id="btnDisconnect" class="btn btn-secondary btn-lg hidden" type="button">
+              Desconectar
+            </button>
+          </div>
+
+          <div class="sub-controls">
+            <label class="checkbox-inline" title="Desmarque para filtrar apenas ESP32-S3 e conversores USB-Serial conhecidos">
+              <input id="chkShowAllPorts" type="checkbox" />
+              <span>Mostrar todas as portas seriais</span>
+            </label>
+
+            <div class="baud-inline">
+              <label for="selBaudrate">Velocidade:</label>
+              <select id="selBaudrate">
+                <option value="921600" selected>921600 bps (Rápido)</option>
+                <option value="460800">460800 bps</option>
+                <option value="230400">230400 bps</option>
+                <option value="115200">115200 bps (Seguro)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Previously Authorized Ports Notice -->
+          <div id="authorizedPortsBox" class="authorized-box hidden">
+            <div class="authorized-info">
+              <span class="pulse-dot"></span>
+              <span id="authorizedPortsText">Porta USB autorizada detectada automaticamente</span>
+            </div>
+            <button id="btnQuickConnect" class="btn btn-sm btn-accent" type="button">Conectar agora</button>
+          </div>
+        </div>
+
+        <!-- Detected Chip Details -->
+        <div class="info-grid">
+          <div class="info-card">
+            <span class="info-label">Chip Detectado</span>
+            <strong id="infoChip" class="info-value">—</strong>
+          </div>
+          <div class="info-card">
+            <span class="info-label">Tamanho da Flash</span>
+            <strong id="infoFlash" class="info-value">—</strong>
+          </div>
+          <div class="info-card">
+            <span class="info-label">Endereço MAC</span>
+            <strong id="infoMac" class="info-value mono">—</strong>
+          </div>
+          <div class="info-card">
+            <span class="info-label">USB VID / PID</span>
+            <strong id="infoUsbId" class="info-value mono">—</strong>
+          </div>
+        </div>
+
+        <div id="chipMismatchWarn" class="alert alert-warn hidden">
+          <strong>Atenção:</strong> o chip conectado não parece ser um <code>ESP32-S3</code>. Verifique se selecionou a porta correta antes de gravar.
+        </div>
+
+        <!-- Quick Actions while Connected -->
+        <div class="device-footer-actions">
+          <button id="btnResetBoard" class="btn btn-ghost btn-sm" type="button" disabled>
+            Reiniciar Placa (Hard Reset)
+          </button>
+          <button id="btnEraseFlash" class="btn btn-danger-ghost btn-sm" type="button" disabled>
+            Apagar Flash Completa
+          </button>
+        </div>
+      </section>
+
+      <!-- Right Column: Firmware Flasher & Serial Monitor Tabs -->
+      <section class="panel workspace-panel">
+        <div class="tabs-bar" role="tablist">
+          <button class="tab-btn active" role="tab" aria-selected="true" data-tab="flash" type="button">
+            Gravar Firmware
+          </button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="backup" type="button">
+            Backup da Flash
+          </button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="monitor" type="button">
+            Monitor Serial
+          </button>
+        </div>
+
+        <!-- TAB 1: FLASHER -->
+        <div id="tab-flash" class="tab-content active">
+          <!-- Firmware Source Switcher -->
+          <div class="mode-pills" role="group" aria-label="Modo de seleção de firmware">
+            <button class="mode-pill active" data-mode="single" type="button">Arquivo Único (.bin)</button>
+            <button class="mode-pill" data-mode="multi" type="button">Múltiplas Partições</button>
+            <button class="mode-pill" data-mode="catalog" type="button">Catálogo Local</button>
+          </div>
+
+          <!-- Mode 1: Single File -->
+          <div id="mode-single" class="mode-section active">
+            <div id="dropZone" class="drop-zone" tabindex="0">
+              <input id="singleFileInput" type="file" accept=".bin" hidden />
+              <div class="drop-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+              </div>
+              <p class="drop-title">Arraste seu arquivo <code>.bin</code> aqui ou <span class="link-text">clique para selecionar</span></p>
+              <p class="drop-hint">Compatível com firmwares completos (merged) em <code>0x0</code> ou binários de aplicação em <code>0x10000</code></p>
+            </div>
+
+            <div id="singleFileCard" class="file-card hidden">
+              <div class="file-card-main">
+                <div class="file-meta">
+                  <strong id="singleFileName">firmware.bin</strong>
+                  <span id="singleFileStats" class="mono-muted">0 KB · SHA-256: —</span>
+                </div>
+                <button id="btnClearSingleFile" class="btn btn-ghost btn-xs" type="button">Remover</button>
+              </div>
+
+              <div class="offset-picker">
+                <label>Endereço de gravação (ESP32-S3):</label>
+                <div class="offset-presets">
+                  <button class="preset-chip active" data-offset="0x0" type="button">
+                    <strong>0x0</strong> <span>Firmware Completo (Merged)</span>
+                  </button>
+                  <button class="preset-chip" data-offset="0x10000" type="button">
+                    <strong>0x10000</strong> <span>Apenas App (firmware.bin)</span>
+                  </button>
+                  <div class="custom-offset">
+                    <span>Outro:</span>
+                    <input id="singleOffsetInput" class="mono-input" type="text" value="0x0" spellcheck="false" />
+                  </div>
+                </div>
+                <p id="offsetSmartHint" class="smart-hint hidden"></p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode 2: Multi-partition -->
+          <div id="mode-multi" class="mode-section">
+            <div class="multi-toolbar">
+              <p class="hint-text">Adicione cada partição com seu endereço hexadecimal (no ESP32-S3 o bootloader fica em <code>0x0</code>).</p>
+              <div class="multi-toolbar-btns">
+                <button id="btnAddPartitionRow" class="btn btn-secondary btn-xs" type="button">+ Adicionar Arquivo</button>
+                <button id="btnApplyS3Template" class="btn btn-ghost btn-xs" type="button">Template ESP32-S3</button>
+              </div>
+            </div>
+            <div id="partitionRows" class="partition-rows"></div>
+          </div>
+
+          <!-- Mode 3: Local Catalog -->
+          <div id="mode-catalog" class="mode-section">
+            <div class="catalog-header">
+              <p class="hint-text">Firmwares configurados em <code>firmwares/manifest.json</code> para atualização com 1 clique.</p>
+              <button id="btnReloadCatalog" class="btn btn-ghost btn-xs" type="button">Recarregar</button>
+            </div>
+            <div id="catalogList" class="catalog-list"></div>
+          </div>
+
+          <!-- Flash Options Accordion -->
+          <details class="options-accordion">
+            <summary>Opções avançadas de gravação</summary>
+            <div class="options-grid">
+              <label class="field">
+                <span>Flash Mode</span>
+                <select id="selFlashMode">
+                  <option value="keep" selected>Manter do binário (keep)</option>
+                  <option value="dio">DIO</option>
+                  <option value="qio">QIO</option>
+                  <option value="dout">DOUT</option>
+                  <option value="qout">QOUT</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Flash Freq</span>
+                <select id="selFlashFreq">
+                  <option value="keep" selected>Manter do binário (keep)</option>
+                  <option value="80m">80 MHz</option>
+                  <option value="40m">40 MHz</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Flash Size</span>
+                <select id="selFlashSize">
+                  <option value="keep" selected>Manter do binário (keep)</option>
+                  <option value="detect">Auto-detectar (detect)</option>
+                  <option value="16MB">16 MB (LILYGO T-Embed)</option>
+                  <option value="8MB">8 MB</option>
+                  <option value="4MB">4 MB</option>
+                </select>
+              </label>
+              <label class="checkbox-card">
+                <input id="chkEraseAll" type="checkbox" />
+                <div>
+                  <strong>Apagar toda a Flash antes</strong>
+                  <span>Limpa configurações salvas (NVS/Wi-Fi) antes de gravar</span>
+                </div>
+              </label>
+              <label class="checkbox-card">
+                <input id="chkAutoReset" type="checkbox" checked />
+                <div>
+                  <strong>Reiniciar ao finalizar</strong>
+                  <span>Executa hard reset automático após verificar MD5</span>
+                </div>
+              </label>
+            </div>
+          </details>
+
+          <!-- Progress Area -->
+          <div id="progressBox" class="progress-box">
+            <div class="progress-top">
+              <span id="progressLabel">Pronto para gravar</span>
+              <span id="progressMeta" class="mono-muted">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="progressBar" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Primary Flash Action -->
+          <div class="flash-cta-row">
+            <button id="btnFlash" class="btn btn-success btn-xl flex-1" type="button" disabled>
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+              </svg>
+              <span id="btnFlashLabel">Gravar Firmware no T-Embed</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 2: BACKUP DA FLASH -->
+        <div id="tab-backup" class="tab-content">
+          <p class="hint-text">
+            Lê a memória Flash atual do ESP32-S3 via USB e salva um arquivo <code>.bin</code> no seu notebook. Para restaurar depois, basta gravar esse arquivo na aba <strong>Gravar Firmware</strong> usando o mesmo endereço inicial.
+          </p>
+
+          <div class="backup-presets" role="group" aria-label="Tipo de backup">
+            <button class="backup-preset-card active" data-backup-preset="full" type="button">
+              <div class="backup-preset-head">
+                <strong>Backup Completo da Flash</strong>
+                <span id="backupFullSizeTag" class="badge-chip">16 MB</span>
+              </div>
+              <span class="backup-preset-desc">Lê toda a memória a partir de <code>0x0</code> (bootloader, partições, Wi-Fi/NVS, firmware e arquivos).</span>
+            </button>
+
+            <button class="backup-preset-card" data-backup-preset="nvs" type="button">
+              <div class="backup-preset-head">
+                <strong>Bootloader + Partições + NVS</strong>
+                <span class="mono-tag">64 KB · ~1s</span>
+              </div>
+              <span class="backup-preset-desc">Lê <code>0x0</code> até <code>0x10000</code>. Rápido para salvar configurações (Wi-Fi/chaves) e tabela de partições.</span>
+            </button>
+
+            <button class="backup-preset-card" data-backup-preset="custom" type="button">
+              <div class="backup-preset-head">
+                <strong>Faixa Personalizada</strong>
+                <span class="mono-tag">Avançado</span>
+              </div>
+              <span class="backup-preset-desc">Defina exatamente o endereço inicial em hex e o tamanho que deseja ler.</span>
+            </button>
+          </div>
+
+          <div id="backupCustomFields" class="backup-custom-grid hidden">
+            <label class="field">
+              <span>Endereço Inicial (hex)</span>
+              <input id="backupAddrInput" class="mono-input" type="text" value="0x0" spellcheck="false" />
+            </label>
+            <label class="field">
+              <span>Tamanho</span>
+              <input id="backupSizeInput" class="mono-input" type="text" value="4" spellcheck="false" />
+            </label>
+            <label class="field">
+              <span>Unidade</span>
+              <select id="backupSizeUnit">
+                <option value="MB" selected>MB</option>
+                <option value="KB">KB</option>
+                <option value="BYTES">Bytes (dec/hex)</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="alert alert-info">
+            <strong>Tempo estimado:</strong> um backup completo de 16 MB a <code>921600 bps</code> leva cerca de 3 a 4 minutos. Não desconecte o cabo USB durante a leitura.
+          </div>
+
+          <div class="progress-box">
+            <div class="progress-top">
+              <span id="backupProgressLabel">Pronto para ler a Flash</span>
+              <span id="backupProgressMeta" class="mono-muted">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="backupProgressBar" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="flash-cta-row">
+            <button id="btnStartBackup" class="btn btn-primary btn-xl flex-1" type="button" disabled>
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span id="btnStartBackupLabel">Conecte o ESP32 para fazer Backup</span>
+            </button>
+          </div>
+
+          <div id="backupResultCard" class="file-card hidden">
+            <div class="file-card-main">
+              <div class="file-meta">
+                <strong id="backupResultName">backup.bin</strong>
+                <span id="backupResultStats" class="mono-muted">—</span>
+              </div>
+              <div class="backup-result-actions">
+                <button id="btnDownloadBackupAgain" class="btn btn-accent btn-xs" type="button">Baixar .bin</button>
+                <button id="btnLoadBackupToFlasher" class="btn btn-secondary btn-xs" type="button">Carregar no Gravador</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: SERIAL MONITOR -->
+        <div id="tab-monitor" class="tab-content">
+          <div class="monitor-toolbar">
+            <div class="monitor-left">
+              <select id="selMonitorBaud">
+                <option value="115200" selected>115200 bps</option>
+                <option value="460800">460800 bps</option>
+                <option value="921600">921600 bps</option>
+                <option value="9600">9600 bps</option>
+              </select>
+              <button id="btnMonitorStart" class="btn btn-primary btn-sm" type="button">Abrir Monitor</button>
+              <button id="btnMonitorStop" class="btn btn-secondary btn-sm hidden" type="button">Fechar Monitor</button>
+              <button id="btnMonitorReset" class="btn btn-ghost btn-sm" type="button" disabled>Resetar ESP32</button>
+            </div>
+            <div class="monitor-right">
+              <label class="checkbox-inline">
+                <input id="chkMonitorAutoScroll" type="checkbox" checked />
+                <span>Auto-scroll</span>
+              </label>
+              <button id="btnMonitorClear" class="btn btn-ghost btn-xs" type="button">Limpar</button>
+            </div>
+          </div>
+
+          <pre id="monitorOutput" class="terminal-box monitor-box" aria-live="polite">Clique em "Abrir Monitor" para ler os logs seriais do LILYGO T-Embed.</pre>
+
+          <form id="monitorSendForm" class="monitor-input-row">
+            <input id="monitorInput" type="text" placeholder="Enviar comando serial..." autocomplete="off" disabled />
+            <select id="selLineEnding" aria-label="Fim de linha">
+              <option value="\r\n" selected>CR+LF (\r\n)</option>
+              <option value="\n">LF (\n)</option>
+              <option value="">Nenhum</option>
+            </select>
+            <button id="btnMonitorSend" class="btn btn-accent btn-sm" type="submit" disabled>Enviar</button>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Console Log -->
+    <section class="panel console-panel">
+      <div class="panel-header compact">
+        <div class="console-title">
+          <h2>Log de Operações (esptool-js)</h2>
+          <span id="libVersionTag" class="mono-tag">Carregando biblioteca...</span>
+        </div>
+        <div class="console-actions">
+          <button id="btnCopyLog" class="btn btn-ghost btn-xs" type="button">Copiar log</button>
+          <button id="btnClearLog" class="btn btn-ghost btn-xs" type="button">Limpar</button>
+        </div>
+      </div>
+      <div id="logOutput" class="terminal-box log-box" role="log" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <!-- Bootloader Guide Modal -->
+  <dialog id="bootModal" class="modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Como colocar o LILYGO T-Embed em Modo Bootloader</h3>
+        <button id="btnCloseBootModal" class="btn btn-ghost btn-xs" type="button">Fechar</button>
+      </div>
+      <div class="modal-body">
+        <p>Na maioria das vezes o ESP32-S3 entra em modo de gravação automaticamente pelo USB-C. Caso a conexão falhe ou o firmware atual tenha travado a porta USB, faça o procedimento manual:</p>
+        <ol class="steps-list">
+          <li><strong>Segure pressionado o botão central do Encoder</strong> (ele está ligado ao pino <code>GPIO0</code> / BOOT).</li>
+          <li>Sem soltar o encoder, <strong>pressione e solte o botão <code>RST</code></strong> na parte traseira da placa (ou conecte o cabo USB-C agora).</li>
+          <li><strong>Solte o botão do encoder.</strong> A tela ficará apagada — isso é normal e indica que a placa entrou em modo de download.</li>
+          <li>Clique em <strong>Detectar e Conectar USB</strong> e selecione <em>USB JTAG/serial debug unit</em> (<code>303A:1001</code>).</li>
+        </ol>
+        <div class="alert alert-info">
+          <strong>Dica de cabo USB:</strong> use sempre um cabo USB-C com transferência de dados. Cabos feitos apenas para carregamento não aparecem na lista de portas do Windows.
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
